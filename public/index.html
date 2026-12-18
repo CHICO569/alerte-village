@@ -18,15 +18,15 @@
       --senegal-green: #00853f;
       --senegal-yellow: #fdef42;
       --senegal-red: #e31b23;
-      --gov-primary: #064e3b;
-      --gov-dark: #022c22;
-      --gov-accent: #0f766e;
+      --gov-primary: #145c45;
+      --gov-dark: #12372b;
+      --gov-accent: #19745a;
       --surface: #ffffff;
-      --bg: #f8fafc;
-      --border: #e2e8f0;
-      --text-main: #0f172a;
-      --text-muted: #64748b;
-      --card-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+      --bg: #f3f7f4;
+      --border: #e1e9e3;
+      --text-main: #172a21;
+      --text-muted: #65756c;
+      --card-shadow: 0 8px 24px -12px rgba(18, 55, 43, 0.22), 0 2px 6px rgba(18, 55, 43, 0.04);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1025,11 +1025,9 @@
       .filter-chips-container {
         display: flex !important;
         gap: 6px !important;
-        overflow-x: auto !important;
-        flex-wrap: nowrap !important;
-        scrollbar-width: none !important;
+        flex-wrap: wrap !important;
+        overflow-x: visible !important;
         padding-bottom: 2px !important;
-        -webkit-overflow-scrolling: touch !important;
       }
       .filter-chips-container::-webkit-scrollbar { display: none; }
       .tab-btn {
@@ -1160,6 +1158,136 @@
       #printableSheet, #printableSheet * { visibility: visible; }
       #printableSheet { position: absolute; left: 0; top: 0; width: 100%; border: none; }
       .btn, .modal-header-bar button, .sheet-legal-warning { display: none; }
+    }
+
+    /* Cohérence visuelle : palette municipale, contrastes doux et cartes lisibles */
+    body {
+      background:
+        radial-gradient(ellipse at 12% 0%, rgba(25, 116, 90, 0.055), transparent 34rem),
+        var(--bg);
+    }
+    header {
+      background: linear-gradient(112deg, #12372b 0%, #145c45 68%, #19745a 100%);
+      border-bottom-color: #e2c45c;
+      box-shadow: 0 8px 24px rgba(18, 55, 43, 0.14);
+    }
+    .app-title {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      letter-spacing: 0.045em;
+    }
+    .app-logo {
+      border-radius: 15px;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+    }
+    .btn {
+      border-radius: 10px;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+    }
+    .btn:focus-visible,
+    .tab-btn:focus-visible,
+    .btn-ai-val:focus-visible,
+    .btn-ai-corr:focus-visible {
+      outline: 3px solid rgba(226, 196, 92, 0.75);
+      outline-offset: 2px;
+    }
+    .btn-ai {
+      background: linear-gradient(135deg, #19745a, #145c45);
+      box-shadow: 0 4px 12px rgba(20, 92, 69, 0.25);
+    }
+    .btn-ai:hover,
+    .btn-gold:hover {
+      box-shadow: 0 7px 16px rgba(18, 55, 43, 0.2);
+    }
+    .btn-gold {
+      background: linear-gradient(135deg, #f2d36e, #e2b945);
+      color: #173b2d;
+      box-shadow: 0 3px 10px rgba(226, 185, 69, 0.24);
+    }
+    .btn-primary { background: #19745a; }
+    .btn-primary:hover { background: #145c45; }
+    .stats-grid { margin-top: 22px; }
+    .kpi-card {
+      min-height: 94px;
+      border-radius: 16px;
+      box-shadow: var(--card-shadow);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .kpi-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 26px -14px rgba(18, 55, 43, 0.3);
+    }
+    .main-grid { gap: 18px; }
+    .map-box,
+    .feed-box {
+      border-color: var(--border);
+      border-radius: 17px;
+      box-shadow: var(--card-shadow);
+    }
+    .box-header {
+      padding: 14px 18px;
+      background: #fff;
+    }
+    .box-title {
+      font-size: 13px;
+      letter-spacing: -0.01em;
+    }
+    .box-title svg { color: var(--gov-accent); }
+    .filter-tabs { background: #fbfdfb; }
+    .filter-search-container input,
+    .filter-search-container select {
+      border-color: #dce6de;
+      background: #f7faf7;
+    }
+    .filter-search-container input:focus {
+      border-color: var(--gov-accent);
+      box-shadow: 0 0 0 3px rgba(25, 116, 90, 0.12);
+    }
+    .tab-btn.active {
+      background: var(--gov-primary);
+      border-color: var(--gov-primary);
+    }
+    .report-item {
+      border-radius: 14px;
+      border-left-width: 4px;
+      box-shadow: 0 2px 8px rgba(18, 55, 43, 0.045);
+    }
+    .report-item:hover {
+      box-shadow: 0 10px 22px -12px rgba(18, 55, 43, 0.28);
+    }
+    .ai-insight-box {
+      background: #f4f8f5;
+      border-color: #e0e9e2;
+      border-radius: 10px;
+    }
+    .ai-insight-header,
+    .audio-header-label { color: var(--gov-accent); }
+    .ai-drawer-header {
+      background: linear-gradient(112deg, #12372b, #19745a);
+    }
+    .chat-user { background: var(--gov-primary); }
+    .quick-chip:hover {
+      background: #eaf4ee;
+      color: var(--gov-primary);
+      border-color: #cfe2d4;
+    }
+    .source-tag {
+      color: var(--gov-primary);
+      background: #e7f3eb;
+    }
+    .predeclaration-sheet { border-color: var(--gov-accent); }
+    .sheet-header { border-bottom-color: var(--gov-accent); }
+    .sheet-title-badge { background: var(--gov-accent); }
+    @media (max-width: 768px) {
+      .stats-grid { margin-top: 8px !important; }
+      .kpi-card { border-radius: 13px !important; }
+      .main-grid { gap: 14px !important; }
+      .map-box,
+      .feed-box { border-radius: 16px !important; }
+      .report-item {
+        padding: 13px !important;
+        border-radius: 12px !important;
+        border-left-width: 4px !important;
+      }
     }
   </style>
 </head>
@@ -1827,12 +1955,28 @@
       const msg = document.getElementById('callStatusMessage');
       msg.textContent = "⏳ Déclenchement de l'appel...";
       try {
-        const res = await fetch('/api/call', { method: 'POST' });
-        const d = await res.json();
+        let res = await fetch('/api/call', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+        let d = await res.json();
+        if (!res.ok && Array.isArray(d.missing) && d.missing.length === 1 && d.missing[0] === 'MY_NUMBER') {
+          const customNumber = prompt("Entrez le numéro à appeler (format international, ex: +221771234567) :");
+          if (customNumber && customNumber.trim()) {
+            msg.textContent = "⏳ Appel vers " + customNumber.trim() + "...";
+            res = await fetch('/api/call', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ to: customNumber.trim() })
+            });
+            d = await res.json();
+          }
+        }
         if (res.ok && d.ok) {
           msg.textContent = "📲 Ligne en sonnerie !";
         } else {
-          msg.textContent = "Erreur : " + d.erreur;
+          msg.textContent = "Erreur : " + (d.erreur || "Échec de l'appel");
         }
       } catch (e) {
         msg.textContent = "Erreur de connexion";

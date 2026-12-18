@@ -36,6 +36,7 @@ const VILLAGE_COORDS = {
 };
 
 const TYPES = { 1: "Naissance", 2: "Décès", 3: "Panne de forage", 4: "Panne d’éclairage" };
+const LANGUAGES = { 1: "wo", 2: "sr" };
 
 const DATA_DIR = path.join(__dirname, "data");
 const DATA_FILE = path.join(DATA_DIR, "reports.json");
@@ -214,26 +215,42 @@ const hook = twilio.webhook({ validate: !!TOK && process.env.SKIP_SIGNATURE !== 
 
 app.post("/voice", hook, (req, res) => {
   const vr = new VR();
-  const g = vr.gather({ numDigits: 1, action: "/voice/type", timeout: 6 });
-  say(g, "menu", "Bienvenue. Tapez 1 pour une naissance, 2 pour un décès, 3 pour une panne de forage, 4 pour une panne d’éclairage.");
+  const g = vr.gather({ numDigits: 1, action: "/voice/language", timeout: 6 });
+  g.say({ language: "fr-FR" }, "Bienvenue. Choisissez votre langue : tapez 1 pour le wolof, tapez 2 pour le sérère.");
   vr.redirect("/voice");
   xml(res, vr);
 });
 
+app.post("/voice/language", hook, (req, res) => {
+  const digit = req.body.Digits || req.query.Digits;
+  const language = LANGUAGES[digit];
+  const vr = new VR();
+  if (!language) {
+    vr.redirect("/voice");
+    return xml(res, vr);
+  }
+  vr.redirect("/voice/type?lang=" + language);
+  xml(res, vr);
+});
+
 app.post("/voice/type", hook, (req, res) => {
-  const d = req.body.Digits || req.query.Digits, vr = new VR();
-  if (!TYPES[d]) { vr.redirect("/voice"); return xml(res, vr); }
-  const g = vr.gather({ numDigits: 1, action: "/voice/village?type=" + d, timeout: 6 });
+  const d = req.body.Digits || req.query.Digits;
+  const language = ["wo", "sr"].includes(req.query.lang) ? req.query.lang : null;
+  const vr = new VR();
+  if (!language) { vr.redirect("/voice"); return xml(res, vr); }
+  if (!TYPES[d]) { vr.redirect("/voice/type?lang=" + language); return xml(res, vr); }
+  const g = vr.gather({ numDigits: 1, action: "/voice/village?type=" + d + "&lang=" + language, timeout: 6 });
   say(g, "village", "Tapez le numéro de votre village : " + VILLAGES.map((v, i) => (i + 1) + " " + v).join(", ") + ".");
-  vr.redirect("/voice/type?Digits=" + d);
+  vr.redirect("/voice/type?Digits=" + d + "&lang=" + language);
   xml(res, vr);
 });
 
 app.post("/voice/village", hook, (req, res) => {
-  const type = +req.query.type, v = +req.body.Digits - 1, vr = new VR();
+  const type = +req.query.type, v = +req.body.Digits - 1, language = req.query.lang, vr = new VR();
+  if (!["wo", "sr"].includes(language)) { vr.redirect("/voice"); return xml(res, vr); }
   if (!VILLAGES[v]) { vr.redirect("/voice/type?Digits=" + type); return xml(res, vr); }
   const r = addReport(
-    { type, village: VILLAGES[v], canal: "Appel", from: req.body.From },
+    { type, village: VILLAGES[v], canal: "Appel", from: req.body.From, language },
     { smsFollowupAllowed: true }
   );
   say(vr, "parle", "Après le bip, dites votre message, puis raccrochez ou appuyez sur dièse.");
@@ -434,20 +451,22 @@ app.post("/api/reports/simulate", (req, res) => {
 });
 
 app.post("/api/call", async (req, res) => {
+  const targetNumber = (req.body && req.body.to ? String(req.body.to).trim() : "") || (MY_NUMBER ? MY_NUMBER.trim() : "");
   const missing = [
     ["TWILIO_ACCOUNT_SID", SID],
     ["TWILIO_AUTH_TOKEN", TOK],
     ["TWILIO_NUMBER", TWILIO_NUMBER],
-    ["MY_NUMBER", MY_NUMBER]
+    ["MY_NUMBER", targetNumber]
   ].filter(([, value]) => !value || !value.trim()).map(([name]) => name);
   if (missing.length) {
     return res.status(503).json({
-      erreur: `Configuration d'appel incomplète sur le serveur : ${missing.join(", ")}.`
+      erreur: `Configuration d'appel incomplète sur le serveur : ${missing.join(", ")}.`,
+      missing
     });
   }
 
   try {
-    await twilioClient.calls.create({ to: MY_NUMBER, from: TWILIO_NUMBER, url: BASE_URL + "/voice" });
+    await twilioClient.calls.create({ to: targetNumber, from: TWILIO_NUMBER, url: BASE_URL + "/voice" });
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ erreur: e.message });
