@@ -43,7 +43,7 @@ const TYPES = {
   5: "École dégradée",
   6: "Route / Piste coupée"
 };
-const LANGUAGES = { 1: "wo", 2: "ff", 3: "sr" };
+const LANGUAGES = { 1: "wo", 2: "sr", 3: "ff" };
 
 const DATA_DIR = path.join(__dirname, "data");
 const DATA_FILE = path.join(DATA_DIR, "reports.json");
