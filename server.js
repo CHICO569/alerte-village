@@ -8,7 +8,7 @@ const twilioClient = (SID && TOK) ? twilio(SID, TOK) : null;
 
 const app = express();
 app.use(express.urlencoded({ extended: false }));
-app.use(express.json());
+app.use(express.json({ limit: "5mb" }));
 
 // Villages de la Commune de Ndiédieng (Région de Kaolack, Sénégal) - Données de démonstration
 const VILLAGES = [
@@ -303,10 +303,14 @@ app.get("/api/audio/:id", async (req, res) => {
   const r = reports.find(x => x.id == req.params.id);
   if (!r) return res.sendStatus(404);
   const localFile = path.join(RECORDINGS_DIR, `${r.id}.mp3`);
+  const localWebm = path.join(RECORDINGS_DIR, `${r.id}.webm`);
   
   // 1. Si le fichier existe en cache local
   if (fs.existsSync(localFile)) {
     return res.sendFile(localFile);
+  }
+  if (fs.existsSync(localWebm)) {
+    return res.sendFile(localWebm);
   }
 
   // 2. Si l'URL Twilio est réelle et pas un mock démo
@@ -445,8 +449,19 @@ app.post("/api/reports/:id/transcript", (req, res) => {
 });
 
 app.post("/api/reports/simulate", (req, res) => {
-  const { type = 1, village = "Ndiédieng Centre", canal = "Appel", from = "+221 77 *** ** 79", texte = "" } = req.body;
-  const r = addReport({ type: +type, village, canal, from, texte });
+  const { type = 1, village = "Ndiédieng Centre", canal = "Appel", from = "+221 77 *** ** 79", texte = "", language = "wo", audioBase64 = "" } = req.body;
+  const r = addReport({ type: +type, village, canal, from, texte, language });
+  if (audioBase64 && typeof audioBase64 === "string" && audioBase64.includes("base64,")) {
+    try {
+      const b64 = audioBase64.split("base64,")[1];
+      fs.writeFileSync(path.join(RECORDINGS_DIR, `${r.id}.webm`), Buffer.from(b64, "base64"));
+      r.audio = `/api/audio/${r.id}`;
+      saveReports();
+      push();
+    } catch (e) {
+      console.error("Erreur sauvegarde audio simulate:", e.message);
+    }
+  }
   res.json(r);
 });
 

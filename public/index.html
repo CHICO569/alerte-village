@@ -1540,44 +1540,62 @@
     </div>
   </div>
 
-  <!-- MODAL SIMULATEUR APPEL VOCAL IVR (FALLBACK SI CRÉDIT TWILIO ÉPUISÉ) -->
+  <!-- MODAL SIMULATEUR APPEL VOCAL IVR COMPLET (LANGUE -> TYPE -> VILLAGE -> BIP + MESSAGE VOCAL) -->
   <div class="modal-overlay" id="ivrSimModal">
-    <div class="modal-window" style="max-width: 460px;">
+    <div class="modal-window" style="max-width: 480px;">
       <div class="modal-header-bar" style="background: #064e3b; color: white;">
         <div>
-          <h3 style="font-size: 15px; font-weight: 800; color: #fef08a">📞 Simulateur d'Appel Vocal (IVR Wolof)</h3>
-          <p id="ivrSimReason" style="font-size: 11px; opacity: 0.9">Démonstration interactive du serveur vocal sans crédit Twilio</p>
+          <h3 style="font-size: 15px; font-weight: 800; color: #fef08a">📞 Appel Vocal Interactif (IVR)</h3>
+          <p id="ivrSimReason" style="font-size: 11px; opacity: 0.9">Parcours complet : Langue → Type → Village → Message après bip</p>
         </div>
         <button class="btn btn-sm" style="background: rgba(255,255,255,0.2); color: white" onclick="closeIvrSim()">✕ Fermer</button>
       </div>
       <div class="modal-content-area" style="font-size: 13px; color: #1e293b;">
         <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:10px 12px; margin-bottom:12px;">
-          <div style="font-size:11px; font-weight:800; color:#064e3b; margin-bottom:6px;">🔊 Audio réel du serveur vocal (Wolof / Français) :</div>
+          <div id="ivrStepTitle" style="font-size:11px; font-weight:800; color:#064e3b; margin-bottom:6px;">Étape 1/4 · Choisissez la langue</div>
           <audio id="ivrSimAudio" controls style="width:100%; height:36px;"></audio>
         </div>
 
-        <div style="margin-bottom:12px;">
-          <label style="font-size:11px; font-weight:700; text-transform:uppercase; color:#64748b; display:block; margin-bottom:4px;">1. Village appelant</label>
-          <select id="ivrSimVillage" style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; font-family:inherit; font-size:13px;">
-            <option value="Ndiédieng Centre">Ndiédieng Centre</option>
-            <option value="Médina Ndiédieng">Médina Ndiédieng</option>
-            <option value="Keur Mboucki">Keur Mboucki</option>
-            <option value="Keur Baka">Keur Baka</option>
-            <option value="Ndiébel">Ndiébel</option>
-            <option value="Keur Socé">Keur Socé</option>
-            <option value="Latmingué">Latmingué</option>
-            <option value="Thiamène">Thiamène</option>
-            <option value="Touba Ndiédieng">Touba Ndiédieng</option>
-          </select>
+        <!-- ÉTAPE 1 : LANGUE -->
+        <div id="ivrStep1" class="ivr-step">
+          <div style="font-size:12px; color:#475569; margin-bottom:8px;">Tapez <b>1</b> pour le Wolof ou <b>2</b> pour le Sérère :</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <button class="btn" style="background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; justify-content:center; padding:12px;" onclick="selectIvrLang('wo')">1 · 🇸🇳 Wolof</button>
+            <button class="btn" style="background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; justify-content:center; padding:12px;" onclick="selectIvrLang('sr')">2 · 🇸🇳 Sérère</button>
+          </div>
         </div>
 
-        <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:#64748b; margin-bottom:6px;">2. Tapez une touche sur le clavier téléphonique :</div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-          <button class="btn" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; justify-content:center; padding:12px 8px;" onclick="submitIvrSim(1)">1 · Naissance</button>
-          <button class="btn" style="background:#f8fafc; color:#334155; border:1px solid #cbd5e1; justify-content:center; padding:12px 8px;" onclick="submitIvrSim(2)">2 · Décès</button>
-          <button class="btn" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; justify-content:center; padding:12px 8px;" onclick="submitIvrSim(3)">3 · Panne Forage</button>
-          <button class="btn" style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; justify-content:center; padding:12px 8px;" onclick="submitIvrSim(4)">4 · Éclairage</button>
+        <!-- ÉTAPE 2 : TYPE D'ALERTE -->
+        <div id="ivrStep2" class="ivr-step" style="display:none;">
+          <div style="font-size:12px; color:#475569; margin-bottom:8px;">Tapez une touche (1 à 4) pour choisir l'alerte :</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <button class="btn" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; justify-content:center; padding:12px 8px;" onclick="selectIvrType(1)">1 · Naissance</button>
+            <button class="btn" style="background:#f8fafc; color:#334155; border:1px solid #cbd5e1; justify-content:center; padding:12px 8px;" onclick="selectIvrType(2)">2 · Décès</button>
+            <button class="btn" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; justify-content:center; padding:12px 8px;" onclick="selectIvrType(3)">3 · Panne Forage</button>
+            <button class="btn" style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; justify-content:center; padding:12px 8px;" onclick="selectIvrType(4)">4 · Éclairage</button>
+          </div>
         </div>
+
+        <!-- ÉTAPE 3 : VILLAGE (1 à 9) -->
+        <div id="ivrStep3" class="ivr-step" style="display:none;">
+          <div style="font-size:12px; color:#475569; margin-bottom:8px;">Tapez le numéro de votre village (1 à 9) :</div>
+          <div id="ivrVillageGrid" style="display:grid; grid-template-columns:1fr 1fr; gap:6px; max-height:220px; overflow-y:auto;"></div>
+        </div>
+
+        <!-- ÉTAPE 4 : MESSAGE VOCAL APRÈS LE BIP -->
+        <div id="ivrStep4" class="ivr-step" style="display:none;">
+          <div style="font-size:12px; color:#475569; margin-bottom:8px;">🎙️ <b>Après le bip</b>, enregistrez votre message vocal (ou écrivez un mot) puis envoyez :</div>
+          <div style="display:flex; gap:8px; margin-bottom:10px;">
+            <button id="btnIvrRec" class="btn btn-primary" style="flex:1; justify-content:center;" onclick="toggleIvrRecording()">🎙️ Enregistrer ma voix</button>
+            <button id="btnIvrBeep" class="btn" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1;" onclick="playIvrBeep()">🔔 Bip</button>
+          </div>
+          <div id="ivrRecPreview" style="display:none; margin-bottom:10px;">
+            <audio id="ivrRecAudio" controls style="width:100%; height:34px;"></audio>
+          </div>
+          <textarea id="ivrSimText" rows="2" placeholder="Message optionnel / transcription..." style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; font-family:inherit; margin-bottom:10px;"></textarea>
+          <button class="btn btn-gold" style="width:100%; justify-content:center; padding:11px;" onclick="submitIvrSim()"># · Envoyer le signalement à la Mairie</button>
+        </div>
+
         <div id="ivrSimStatus" style="margin-top:10px; font-size:12px; font-weight:700; color:#0f766e; text-align:center;"></div>
       </div>
     </div>
@@ -1993,43 +2011,146 @@
       });
     });
 
-    // TEST D'APPEL (avec bascule automatique vers le Simulateur IVR si crédit Twilio épuisé)
+    // TEST D'APPEL (parcours IVR complet : Langue -> Type -> Village -> Bip + Message vocal)
+    const IVR_VILLAGES = [
+      "Ndiédieng Centre", "Médina Ndiédieng", "Keur Mboucki", "Keur Baka",
+      "Ndiébel", "Keur Socé", "Latmingué", "Thiamène", "Touba Ndiédieng"
+    ];
+    let ivrState = { lang: "wo", type: 1, village: "Ndiédieng Centre", audioBase64: "" };
+    let ivrMediaRecorder = null;
+    let ivrAudioChunks = [];
+
+    function showIvrStep(stepNum, titleText, audioPath) {
+      [1, 2, 3, 4].forEach(n => {
+        const el = document.getElementById('ivrStep' + n);
+        if (el) el.style.display = (n === stepNum) ? 'block' : 'none';
+      });
+      const titleEl = document.getElementById('ivrStepTitle');
+      if (titleEl) titleEl.textContent = titleText;
+      const audioEl = document.getElementById('ivrSimAudio');
+      if (audioEl && audioPath) {
+        audioEl.src = audioPath;
+        audioEl.play().catch(() => {});
+      }
+    }
+
+    function playIvrBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 880;
+        gain.gain.value = 0.2;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 300);
+      } catch (e) {}
+    }
+
     function openIvrSim(reasonText) {
       const modal = document.getElementById('ivrSimModal');
       const reasonEl = document.getElementById('ivrSimReason');
-      const audioEl = document.getElementById('ivrSimAudio');
       const statusEl = document.getElementById('ivrSimStatus');
+      ivrState = { lang: "wo", type: 1, village: "Ndiédieng Centre", audioBase64: "" };
+      document.getElementById('ivrSimText').value = "";
+      document.getElementById('ivrRecPreview').style.display = "none";
       if (reasonEl && reasonText) reasonEl.textContent = reasonText;
       if (statusEl) statusEl.textContent = "";
-      if (audioEl) {
-        audioEl.src = '/audio/menu.mp3';
-        audioEl.play().catch(() => {});
+
+      const vGrid = document.getElementById('ivrVillageGrid');
+      if (vGrid) {
+        vGrid.innerHTML = IVR_VILLAGES.map((v, i) =>
+          `<button class="btn" style="background:#f8fafc; color:#0f172a; border:1px solid #cbd5e1; justify-content:flex-start; padding:9px 10px; font-size:12px;" onclick="selectIvrVillage('${v.replace(/'/g, "\\'")}')"><b>${i + 1}</b> · ${v}</button>`
+        ).join('');
       }
+
+      showIvrStep(1, "Étape 1/4 · Choisissez la langue", null);
       if (modal) modal.classList.add('open');
+    }
+
+    function selectIvrLang(lang) {
+      ivrState.lang = lang;
+      showIvrStep(2, "Étape 2/4 · Menu principal (1, 2, 3 ou 4)", "/audio/menu.mp3");
+    }
+
+    function selectIvrType(typeNum) {
+      ivrState.type = typeNum;
+      showIvrStep(3, "Étape 3/4 · Nom du village (1 à 9)", "/audio/village.mp3");
+    }
+
+    function selectIvrVillage(villageName) {
+      ivrState.village = villageName;
+      showIvrStep(4, "Étape 4/4 · Message vocal après le bip", "/audio/parle.mp3");
+      const audioEl = document.getElementById('ivrSimAudio');
+      if (audioEl) {
+        audioEl.onended = () => { playIvrBeep(); audioEl.onended = null; };
+      }
+    }
+
+    async function toggleIvrRecording() {
+      const btn = document.getElementById('btnIvrRec');
+      const statusEl = document.getElementById('ivrSimStatus');
+      if (ivrMediaRecorder && ivrMediaRecorder.state === "recording") {
+        ivrMediaRecorder.stop();
+        btn.textContent = "🎙️ Réenregistrer";
+        btn.style.background = "";
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        playIvrBeep();
+        ivrAudioChunks = [];
+        ivrMediaRecorder = new MediaRecorder(stream);
+        ivrMediaRecorder.ondataavailable = e => { if (e.data.size > 0) ivrAudioChunks.push(e.data); };
+        ivrMediaRecorder.onstop = () => {
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(ivrAudioChunks, { type: 'audio/webm' });
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            ivrState.audioBase64 = reader.result;
+            const recEl = document.getElementById('ivrRecAudio');
+            recEl.src = reader.result;
+            document.getElementById('ivrRecPreview').style.display = "block";
+            statusEl.textContent = "✅ Voix enregistrée ! Cliquez sur Envoyer (#).";
+          };
+          reader.readAsDataURL(blob);
+        };
+        ivrMediaRecorder.start();
+        btn.textContent = "⏹️ Arrêter l'enregistrement";
+        btn.style.background = "#dc2626";
+        statusEl.textContent = "🔴 Enregistrement en cours... Parlez maintenant.";
+      } catch (e) {
+        statusEl.textContent = "Micro non disponible : écrivez votre message ci-dessous.";
+      }
     }
 
     function closeIvrSim() {
       const modal = document.getElementById('ivrSimModal');
       const audioEl = document.getElementById('ivrSimAudio');
-      if (audioEl) audioEl.pause();
+      if (audioEl) { audioEl.pause(); audioEl.onended = null; }
+      if (ivrMediaRecorder && ivrMediaRecorder.state === "recording") ivrMediaRecorder.stop();
       if (modal) modal.classList.remove('open');
     }
 
-    async function submitIvrSim(typeNum) {
-      const village = document.getElementById('ivrSimVillage').value || "Ndiédieng Centre";
+    async function submitIvrSim() {
       const statusEl = document.getElementById('ivrSimStatus');
       const audioEl = document.getElementById('ivrSimAudio');
+      const texte = document.getElementById('ivrSimText').value.trim() || `Signalement vocal IVR (${ivrState.lang.toUpperCase()}) depuis ${ivrState.village}.`;
       statusEl.textContent = "⏳ Enregistrement du signalement vocal...";
       try {
         const res = await fetch('/api/reports/simulate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            type: typeNum,
-            village,
+            type: ivrState.type,
+            village: ivrState.village,
+            language: ivrState.lang,
             canal: "Appel",
             from: "+221 77 *** ** 79",
-            texte: `Signalement vocal IVR (touche ${typeNum}) depuis ${village}.`
+            texte,
+            audioBase64: ivrState.audioBase64 || ""
           })
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -2038,8 +2159,8 @@
           audioEl.src = '/audio/merci.mp3';
           audioEl.play().catch(() => {});
         }
-        statusEl.textContent = `✅ Alerte enregistrée pour ${village} !`;
-        setTimeout(() => closeIvrSim(), 1800);
+        statusEl.textContent = `✅ Signalement envoyé pour ${ivrState.village} !`;
+        setTimeout(() => closeIvrSim(), 2000);
       } catch (e) {
         statusEl.textContent = "Erreur : " + e.message;
       }
