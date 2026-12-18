@@ -469,6 +469,9 @@
     .type-2 { background: #f1f5f9; color: #334155; }
     .type-3 { background: #fee2e2; color: #b91c1c; }
     .type-4 { background: #fef3c7; color: #b45309; }
+    .type-5 { background: #ecfdf5; color: #047857; }
+    .type-6 { background: #f3e8ff; color: #7e22ce; }
+    .type-7 { background: #ffedd5; color: #c2410c; }
 
     /* BADGE D'URGENCE CALCULÉ PAR L'IA */
     .ai-urgency-badge {
@@ -1478,6 +1481,15 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6"/><path d="M10 22h4"/></svg>
             <span class="tab-label" data-key="lights">Éclairage</span>
           </button>
+          <button class="tab-btn" data-filter="5">
+            <span class="tab-label" data-key="census">👥 Habitants</span>
+          </button>
+          <button class="tab-btn" data-filter="6">
+            <span class="tab-label" data-key="schools">🏫 Écoles</span>
+          </button>
+          <button class="tab-btn" data-filter="7">
+            <span class="tab-label" data-key="roads">🛣️ Routes / Pistes</span>
+          </button>
           <button class="tab-btn" data-filter="pending">En attente</button>
         </div>
       </div>
@@ -1512,14 +1524,15 @@
     </div>
 
     <div class="quick-prompts">
-      <div class="quick-chip" onclick="askQuickPrompt('Quels villages n\'ont plus d\'eau ?')">💧 Quels villages n'ont plus d'eau ?</div>
-      <div class="quick-chip" onclick="askQuickPrompt('Fais-moi un résumé pour le conseil municipal')">📑 Synthèse conseil municipal</div>
-      <div class="quick-chip" onclick="askQuickPrompt('Quels sont les villages les plus touchés ?')">📍 Villages prioritaires</div>
-      <div class="quick-chip" onclick="askQuickPrompt('Où en sont les déclarations de naissance ?')">👶 Naissances en attente</div>
+      <div class="quick-chip" onclick="askQuickPrompt('Quels villages n\'ont plus d\'eau ?')">💧 Eau / Forages</div>
+      <div class="quick-chip" onclick="askQuickPrompt('État des écoles et routes ?')">🏫 Écoles & Routes</div>
+      <div class="quick-chip" onclick="askQuickPrompt('Prépare une note de présentation pour un partenaire financier')">📄 Note Partenaire (PTF)</div>
+      <div class="quick-chip" onclick="askQuickPrompt('Fais-moi un résumé pour le conseil municipal')">📑 Synthèse Mairie / BEL</div>
     </div>
 
     <div class="ai-input-bar">
-      <input type="text" id="aiInput" placeholder="Posez une question en français..." onkeydown="if(event.key==='Enter') sendAIMessage()">
+      <button class="btn btn-sm" id="btnAiMic" onclick="startVoiceAssistant()" title="Poser une question par la voix" style="background:#f1f5f9; color:#064e3b; border:1px solid #cbd5e1; padding:8px 10px;">🎙️</button>
+      <input type="text" id="aiInput" placeholder="Écrivez ou parlez en français..." onkeydown="if(event.key==='Enter') sendAIMessage()">
       <button class="btn btn-primary btn-sm" onclick="sendAIMessage()">Envoyer</button>
     </div>
   </div>
@@ -1565,14 +1578,17 @@
           </div>
         </div>
 
-        <!-- ÉTAPE 2 : TYPE D'ALERTE -->
+        <!-- ÉTAPE 2 : TYPE D'ALERTE (7 CATÉGORIES OFFICIELLES TDR) -->
         <div id="ivrStep2" class="ivr-step" style="display:none;">
-          <div style="font-size:12px; color:#475569; margin-bottom:8px;">Tapez une touche (1 à 4) pour choisir l'alerte :</div>
+          <div style="font-size:12px; color:#475569; margin-bottom:8px;">Tapez une touche (1 à 7) pour choisir le signalement :</div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-            <button class="btn" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; justify-content:center; padding:12px 8px;" onclick="selectIvrType(1)">1 · Naissance</button>
-            <button class="btn" style="background:#f8fafc; color:#334155; border:1px solid #cbd5e1; justify-content:center; padding:12px 8px;" onclick="selectIvrType(2)">2 · Décès</button>
-            <button class="btn" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; justify-content:center; padding:12px 8px;" onclick="selectIvrType(3)">3 · Panne Forage</button>
-            <button class="btn" style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; justify-content:center; padding:12px 8px;" onclick="selectIvrType(4)">4 · Éclairage</button>
+            <button class="btn" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; justify-content:center; padding:10px 6px;" onclick="selectIvrType(1)">1 · 👶 Naissance</button>
+            <button class="btn" style="background:#f8fafc; color:#334155; border:1px solid #cbd5e1; justify-content:center; padding:10px 6px;" onclick="selectIvrType(2)">2 · 🕊️ Décès</button>
+            <button class="btn" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; justify-content:center; padding:10px 6px;" onclick="selectIvrType(3)">3 · 💧 Panne Forage</button>
+            <button class="btn" style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; justify-content:center; padding:10px 6px;" onclick="selectIvrType(4)">4 · 💡 Lampadaire</button>
+            <button class="btn" style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; justify-content:center; padding:10px 6px;" onclick="selectIvrType(5)">5 · 👥 Habitants</button>
+            <button class="btn" style="background:#faf5ff; color:#7e22ce; border:1px solid #e9d5ff; justify-content:center; padding:10px 6px;" onclick="selectIvrType(6)">6 · 🏫 École dégradée</button>
+            <button class="btn" style="background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; justify-content:center; padding:10px 6px; grid-column:span 2;" onclick="selectIvrType(7)">7 · 🛣️ Route ou piste coupée</button>
           </div>
         </div>
 
@@ -1651,8 +1667,24 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <script>
-    const TYPE_NAMES = { 1: "Naissance", 2: "Décès", 3: "Panne de forage", 4: "Panne d’éclairage" };
-    const TYPE_COLORS = { 1: "#2563eb", 2: "#475569", 3: "#dc2626", 4: "#d97706" };
+    const TYPE_NAMES = {
+      1: "Naissance",
+      2: "Décès",
+      3: "Panne de forage",
+      4: "Panne d’éclairage",
+      5: "Recensement (Habitants)",
+      6: "École dégradée",
+      7: "Route / Piste coupée"
+    };
+    const TYPE_COLORS = {
+      1: "#2563eb",
+      2: "#475569",
+      3: "#dc2626",
+      4: "#d97706",
+      5: "#059669",
+      6: "#7e22ce",
+      7: "#ea580c"
+    };
     const STATUS_TEXT = { recu: "Reçu", cours: "En cours", resolu: "Résolu" };
 
     let reports = [];
@@ -1812,8 +1844,8 @@
       if (btn) btn.innerHTML = currentLang === 'fr' ? '<span>🇸🇳 Wolof</span>' : '<span>🇫🇷 Français</span>';
       
       const labels = {
-        fr: { births: "Naissances", deaths: "Décès", water: "Forages", lights: "Éclairage" },
-        wo: { births: "Juddu", deaths: "Dëj", water: "Ndox / Pomp", lights: "Lampa" }
+        fr: { births: "Naissances", deaths: "Décès", water: "Forages", lights: "Éclairage", census: "👥 Habitants", schools: "🏫 Écoles", roads: "🛣️ Routes / Pistes" },
+        wo: { births: "Juddu", deaths: "Dëj", water: "Ndox / Pomp", lights: "Lampa", census: "👥 Askan wi", schools: "🏫 Ekool", roads: "🛣️ Yoon wi" }
       };
       
       document.querySelectorAll('.tab-label').forEach(el => {
@@ -1906,6 +1938,7 @@
                 </div>
               </div>
               <div>${ai.resume}</div>
+              ${ai.service ? `<div style="margin-top:4px; font-size:10px; font-weight:700; color:#4f46e5;">📌 Domaine : ${ai.domain || 'Général'} → Service alerté : ${ai.service}</div>` : ''}
             </div>
 
             ${r.texte ? `<div style="font-size:12px; background:#f1f5f9; padding:8px 12px; border-radius:8px; margin:8px 0; color:#334155; font-style:italic">« ${r.texte} »</div>` : ''}
@@ -1943,6 +1976,9 @@
       if (type === 1) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="8" r="4"/><path d="M6 20v-2a6 6 0 0 1 12 0v2"/></svg>`;
       if (type === 2) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>`;
       if (type === 3) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>`;
+      if (type === 5) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>`;
+      if (type === 6) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/></svg>`;
+      if (type === 7) return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 19L8 5"/><path d="M16 5l4 14"/><path d="M12 6v4"/><path d="M12 14v4"/></svg>`;
       return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5.76.76 1.23 1.52 1.41 2.5"/></svg>`;
     }
 
@@ -2190,9 +2226,9 @@
       setTimeout(() => { msg.textContent = ""; }, 5000);
     });
 
-    // SIMULATION D'ALERTE POUR NDIÉDIENG
+    // SIMULATION D'ALERTE POUR NDIÉDIENG (TOUTES LES 7 CATÉGORIES DU TDR)
     document.getElementById('btnSimulate').addEventListener('click', async () => {
-      const types = [1, 2, 3, 4];
+      const types = [1, 2, 3, 4, 5, 6, 7];
       const villages = ["Ndiédieng Centre", "Médina Ndiédieng", "Keur Mboucki", "Keur Baka", "Ndiébel", "Keur Socé"];
       const randType = types[Math.floor(Math.random() * types.length)];
       const randVillage = villages[Math.floor(Math.random() * villages.length)];
@@ -2260,6 +2296,28 @@
     function askQuickPrompt(promptText) {
       document.getElementById('aiInput').value = promptText;
       sendAIMessage();
+    }
+
+    function startVoiceAssistant() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const btn = document.getElementById('btnAiMic');
+      if (!SpeechRec) {
+        alert("La dictée vocale n'est pas supportée sur ce navigateur (utilisez Chrome ou Edge).");
+        return;
+      }
+      const rec = new SpeechRec();
+      rec.lang = 'fr-FR';
+      rec.interimResults = false;
+      btn.textContent = "🔴";
+      rec.onresult = (e) => {
+        const transcript = e.results[0][0].transcript;
+        document.getElementById('aiInput').value = transcript;
+        btn.textContent = "🎙️";
+        sendAIMessage();
+      };
+      rec.onerror = () => { btn.textContent = "🎙️"; };
+      rec.onend = () => { btn.textContent = "🎙️"; };
+      rec.start();
     }
 
     function escapeHtml(t) {

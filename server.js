@@ -35,7 +35,15 @@ const VILLAGE_COORDS = {
   "Touba Ndiédieng": [14.0110, -16.0210]
 };
 
-const TYPES = { 1: "Naissance", 2: "Décès", 3: "Panne de forage", 4: "Panne d’éclairage" };
+const TYPES = {
+  1: "Naissance",
+  2: "Décès",
+  3: "Panne de forage",
+  4: "Panne d’éclairage",
+  5: "Recensement (Habitants)",
+  6: "École dégradée",
+  7: "Route / Piste coupée"
+};
 const LANGUAGES = { 1: "wo", 2: "sr" };
 
 const DATA_DIR = path.join(__dirname, "data");
@@ -44,31 +52,62 @@ const RECORDINGS_DIR = path.join(DATA_DIR, "recordings");
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(RECORDINGS_DIR)) fs.mkdirSync(RECORDINGS_DIR, { recursive: true });
 
-// Moteur de classification automatique IA pour les signalements (urgence, type, résumé, manque)
+// Moteur de classification automatique IA pour les signalements (urgence, domaine, service, résumé, manque)
 function classifyReportAI(r) {
   let urgency = "Basse";
   let urgencyLevel = "normal"; // urgent, high, medium, normal
+  let domain = "État civil";
+  let service = "Officier d'État Civil (LGEC)";
   let resume = "";
   let missing = [];
 
   if (r.type === 3) {
     urgency = "Haute";
     urgencyLevel = "urgent";
+    domain = "Eau / Hydraulique";
+    service = "Régie Hydraulique Communale";
     resume = `Panne de forage à ${r.village} : risque d'arrêt immédiat de l'eau potable pour les concessions villageoises.`;
     missing = ["Type de pompe", "Nature de la panne constatée"];
   } else if (r.type === 2) {
     urgency = "Haute";
     urgencyLevel = "high";
+    domain = "État civil";
+    service = "Officier d'État Civil (LGEC)";
     resume = `Décès signalé à ${r.village} : inscription au registre d'état civil dans le délai légal (sous 24h-48h).`;
     missing = ["Prénom et nom du défunt", "Âge du défunt", "Lien de parenté du déclarant"];
+  } else if (r.type === 7) {
+    urgency = "Haute";
+    urgencyLevel = "high";
+    domain = "Voirie / Désenclavement";
+    service = "Services Techniques / Voirie";
+    resume = `Route ou piste coupée à ${r.village} : risque d'isolement du village et de blocage du transport vers le Louma.`;
+    missing = ["Tronçon exact coupé", "Cause (ravinement, arbre, pont)"];
+  } else if (r.type === 6) {
+    urgency = "Moyenne";
+    urgencyLevel = "medium";
+    domain = "Éducation";
+    service = "Commission Éducation & Services Techniques";
+    resume = `École dégradée signalée à ${r.village} : vérification de sécurité des salles de classe requise.`;
+    missing = ["Nom de l'école", "Nature de la dégradation (toiture, mur, mobilier)"];
   } else if (r.type === 4) {
     urgency = "Moyenne";
     urgencyLevel = "medium";
-    resume = `Éclairage public défaillant à ${r.village} : impacterait la visibilité nocturne sur la voie principale.`;
+    domain = "Énergie solaire";
+    service = "Service Éclairage Public & Énergie";
+    resume = `Lampadaire solaire en panne à ${r.village} : impacte la sécurité et la visibilité nocturne sur la voie principale.`;
     missing = ["Quartier ou secteur précis", "Nombre de lampadaires éteints"];
+  } else if (r.type === 5) {
+    urgency = "Basse";
+    urgencyLevel = "normal";
+    domain = "Population / Recensement";
+    service = "Bureau Économique Local (BEL) & SITI";
+    resume = `Mise à jour du recensement à ${r.village} : données démographiques prêtes pour actualisation du SITI communal.`;
+    missing = ["Nombre total d'habitants", "Nombre de concessions / ménages"];
   } else {
     urgency = "Basse";
     urgencyLevel = "normal";
+    domain = "État civil";
+    service = "Officier d'État Civil (LGEC)";
     resume = `Naissance survenue à ${r.village} : pré-déclaration prête pour instruction et versement au logiciel LGEC.`;
     missing = ["Prénom du nouveau-né", "Nom complet de la mère", "Lieu précis de naissance"];
   }
@@ -76,6 +115,8 @@ function classifyReportAI(r) {
   return {
     urgency,
     urgencyLevel,
+    domain,
+    service,
     resume,
     missing,
     validatedByHuman: false,
@@ -488,7 +529,7 @@ app.post("/api/call", async (req, res) => {
   }
 });
 
-/* ---------- ASSISTANT DU MAIRE (Règle stricte : jamais de chiffre inventé) ---------- */
+/* ---------- ASSISTANT DU MAIRE, BEL & ADL (Diagnostic 499 fiches + temps réel, zéro chiffre inventé) ---------- */
 app.post("/api/ai/ask", (req, res) => {
   const q = (req.body.question || "").toLowerCase().trim();
   const unresolved = reports.filter(r => r.st !== 'resolu');
@@ -496,48 +537,62 @@ app.post("/api/ai/ask", (req, res) => {
   const naissances = reports.filter(r => r.type === 1);
   const deces = reports.filter(r => r.type === 2);
   const eclairages = reports.filter(r => r.type === 4 && r.st !== 'resolu');
+  const recensements = reports.filter(r => r.type === 5);
+  const ecoles = reports.filter(r => r.type === 6 && r.st !== 'resolu');
+  const routes = reports.filter(r => r.type === 7 && r.st !== 'resolu');
 
   let answer = "";
-  let sourceFiche = "Base des signalements municipaux en temps réel";
+  let sourceFiche = "SITI & Diagnostic Territorial Ndiédieng (499 fiches)";
 
   if (q.includes("eau") || q.includes("forage") || q.includes("puits")) {
     if (forages.length === 0) {
-      answer = "Monsieur le Maire, d'après les dossiers enregistrés sur la commune de Ndiédieng, aucune panne de forage non résolue n'est signalée. Tous les points d'eau répertoriés sont actuellement en état de marche.";
-      sourceFiche = "Fiche Registre Hydraulique Villageoise (Ndiédieng)";
+      answer = "Monsieur le Maire, sur les 55 ouvrages hydrauliques suivis dans le SITI de Ndiédieng, aucune panne de forage non résolue n'est actuellement signalée.";
+      sourceFiche = "Registre Hydraulique SITI (Ndiédieng · 55 ouvrages)";
     } else {
       const vList = forages.map(r => r.village).join(", ");
-      answer = `Monsieur le Maire, d'après les signalements enregistrés, ${forages.length} village(s) n'ont actuellement plus d'eau à cause d'une panne de forage : ${vList}.\n\nRecommandation : Une intervention prioritaire de la régie hydraulique est préconisée.`;
+      answer = `Monsieur le Maire, d'après les signalements reçus sans internet, ${forages.length} village(s) signalent un forage en panne : ${vList}.\n\nRecommandation : Mobilisation prioritaire de la Régie Hydraulique Communale.`;
       sourceFiche = `Fiche d'incident hydraulique N°${forages[0].id} (${forages[0].village})`;
     }
+  } else if (q.includes("école") || q.includes("ecole") || q.includes("classe") || q.includes("éducation") || q.includes("education")) {
+    answer = ecoles.length === 0
+      ? "Aucune nouvelle dégradation scolaire non résolue n'est en attente dans les signalements récents (200 infrastructures publiques suivies au SITI)."
+      : `${ecoles.length} école(s) dégradée(s) signalée(s) à : ${ecoles.map(r => r.village).join(", ")}. Transmis à la Commission Éducation & Services Techniques.`;
+    sourceFiche = "SITI Infrastructures Éducatives (Ndiédieng)";
+  } else if (q.includes("route") || q.includes("piste") || q.includes("voirie") || q.includes("louma")) {
+    answer = routes.length === 0
+      ? "Aucune route ou piste coupée non résolue n'est actuellement signalée vers les 58 villages."
+      : `Alerte désenclavement : ${routes.length} route(s) ou piste(s) coupée(s) signalée(s) à ${routes.map(r => r.village).join(", ")}. Risque sur l'acheminement vers le Louma.`;
+    sourceFiche = "SITI Voirie & Désenclavement (Ndiédieng)";
+  } else if (q.includes("habitants") || q.includes("recensement") || q.includes("population")) {
+    answer = `${recensements.length} fiche(s) de recensement villageois reçue(s) pour mise à jour de la population des 58 villages officiels et hameaux rattachés dans le SITI.`;
+    sourceFiche = "Registre Démographique SITI / BEL (58 villages)";
   } else if (q.includes("naissance") || q.includes("bébé") || q.includes("enfant")) {
-    answer = `Monsieur le Maire, ${naissances.length} pré-déclaration(s) de naissance sont enregistrées dans la base. Elles sont prêtes pour vérification par l'officier d'état civil avant versement au logiciel LGEC.`;
+    answer = `Monsieur le Maire, ${naissances.length} pré-déclaration(s) de naissance sont enregistrées. Elles attendent la validation de l'officier d'état civil avant versement au logiciel LGEC.`;
     sourceFiche = "Registre Pré-déclarations Naissances (LGEC Ndiédieng)";
   } else if (q.includes("décès") || q.includes("mort") || q.includes("deces")) {
-    answer = `Monsieur le Maire, ${deces.length} déclaration(s) de décès ont été reçues. Conformément aux règles d'état civil, aucune cause médicale n'est enregistrée. Les fiches préparatoires attendent la vérification légale de votre officier d'état civil.`;
+    answer = `Monsieur le Maire, ${deces.length} déclaration(s) de décès ont été reçues. Aucune cause médicale n'est enregistrée. Les fiches attendent la vérification légale de l'officier d'état civil.`;
     sourceFiche = "Registre Pré-déclarations Décès (LGEC Ndiédieng)";
+  } else if (q.includes("note") || q.includes("partenaire") || q.includes("ptf") || q.includes("financier") || q.includes("santé") || q.includes("sante") || q.includes("diagnostic")) {
+    answer = `NOTE DE PRÉSENTATION POUR PARTENAIRE FINANCIER (PTF) — COMMUNE DE NDIÉDIENG (KAOLACK)\n\n1. Données officielles du Diagnostic Territorial (499 fiches vérifiées / SITI) :\n• Territoire : 58 villages officiels et hameaux, 200 infrastructures publiques cartographiées (eau, énergie, écoles, santé, marchés).\n• Tissu économique : 139 GIE et coopératives (68,5 % de femmes), 18 ASC, 7 filières économiques, 46 projets d'investissement identifiés dans le PDC.\n\n2. Urgences terrain remontées en temps réel :\n• ${forages.length} panne(s) de forage · ${ecoles.length} école(s) dégradée(s) · ${routes.length} piste(s) coupée(s) · ${eclairages.length} lampadaire(s) en panne.\n• État civil : ${naissances.length} naissance(s) et ${deces.length} décès en pré-déclaration.\n\nRecommandation BEL / ADL : Prioriser le financement des ouvrages hydrauliques, scolaires et de désenclavement recensés dans les 46 projets du PDC.`;
+    sourceFiche = "Diagnostic Territorial Officiel (499 fiches) + PDC Ndiédieng";
   } else if (q.includes("résumé") || q.includes("conseil") || q.includes("situation") || q.includes("bilan")) {
-    answer = `Synthèse exécutive pour Monsieur le Maire (Commune de Ndiédieng) :
-• Dossiers actifs : ${unresolved.length} signalement(s) en attente d'intervention.
-• État Civil : ${naissances.length} naissance(s) et ${deces.length} décès recensés en pré-déclaration.
-• Infrastructures : ${forages.length} forage(s) en arrêt et ${eclairages.length} panne(s) d'éclairage.
-Règle : Seul l'officier d'état civil certifie les actes. Les données restent confidentielles à la Mairie.`;
-    sourceFiche = "Tableau de Bord Intégré Communal (Ndiédieng)";
+    answer = `Synthèse exécutive pour la Mairie, le BEL et l'ADL (Commune de Ndiédieng — 58 villages / 499 fiches SITI) :\n• Dossiers actifs : ${unresolved.length} signalement(s) en attente d'intervention.\n• État Civil & Population : ${naissances.length} naissance(s), ${deces.length} décès, ${recensements.length} recensement(s).\n• Infrastructures : ${forages.length} forage(s), ${eclairages.length} éclairage(s), ${ecoles.length} école(s), ${routes.length} route(s)/piste(s).\nRègle : Seul l'officier d'état civil certifie les actes (LGEC).`;
+    sourceFiche = "Tableau de Bord Intégré SITI / BEL (Ndiédieng)";
   } else if (q.includes("village") || q.includes("touché") || q.includes("urgent")) {
     const counts = {};
     unresolved.forEach(r => { counts[r.village] = (counts[r.village] || 0) + 1; });
     const sorted = Object.entries(counts).sort((a,b) => b[1] - a[1]);
     if (sorted.length === 0) {
-      answer = "Tous les villages de la commune de Ndiédieng sont actuellement dans une situation normale sans alerte active.";
+      answer = "Tous les villages suivis de la commune de Ndiédieng sont actuellement sans alerte active non résolue.";
       sourceFiche = "Synthèse cartographique territoriale";
     } else {
       const top = sorted.map(([v, c]) => `${v} (${c} alerte${c > 1 ? 's' : ''})`).join(", ");
-      answer = `Les villages nécessitant une intervention prioritaire sont : ${top}. Ces sites sont marqués d'un point rouge clignotant sur votre cartographie municipale.`;
+      answer = `Les villages nécessitant une intervention prioritaire sont : ${top}. Ces sites sont marqués d'un point rouge clignotant sur la carte.`;
       sourceFiche = "Matrice de priorité territoriale (Ndiédieng)";
     }
   } else {
-    // Règle d'or : ne rien inventer, répondre honnêtement si pas dans les fiches
-    answer = `Monsieur le Maire, cette information précise ne figure pas dans les signalements actuellement enregistrés sur le serveur. Je ne peux pas inventer de données non certifiées. Vous pouvez consulter les fiches hydrauliques ou le registre des pré-déclarations d'état civil.`;
-    sourceFiche = "Index général des fiches municipales";
+    answer = `Information non présente dans les 499 fiches SITI ou les signalements reçus. Je n'invente aucune donnée. Demandez par exemple : « Quels villages n'ont plus d'eau ? », « État des écoles et routes ? » ou « Prépare une note pour un partenaire financier ».`;
+    sourceFiche = "Index SITI & Fiches Municipales (Ndiédieng)";
   }
 
   res.json({ answer, sourceFiche, timestamp: Date.now() });
