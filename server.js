@@ -40,11 +40,10 @@ const TYPES = {
   2: "Décès",
   3: "Panne de forage",
   4: "Panne d’éclairage",
-  5: "Recensement (Habitants)",
-  6: "École dégradée",
-  7: "Route / Piste coupée"
+  5: "École dégradée",
+  6: "Route / Piste coupée"
 };
-const LANGUAGES = { 1: "wo", 2: "sr" };
+const LANGUAGES = { 1: "wo", 2: "ff", 3: "sr" };
 
 const DATA_DIR = path.join(__dirname, "data");
 const DATA_FILE = path.join(DATA_DIR, "reports.json");
@@ -75,14 +74,14 @@ function classifyReportAI(r) {
     service = "Officier d'État Civil (LGEC)";
     resume = `Décès signalé à ${r.village} : inscription au registre d'état civil dans le délai légal (sous 24h-48h).`;
     missing = ["Prénom et nom du défunt", "Âge du défunt", "Lien de parenté du déclarant"];
-  } else if (r.type === 7) {
+  } else if (r.type === 6) {
     urgency = "Haute";
     urgencyLevel = "high";
     domain = "Voirie / Désenclavement";
     service = "Services Techniques / Voirie";
     resume = `Route ou piste coupée à ${r.village} : risque d'isolement du village et de blocage du transport vers le Louma.`;
     missing = ["Tronçon exact coupé", "Cause (ravinement, arbre, pont)"];
-  } else if (r.type === 6) {
+  } else if (r.type === 5) {
     urgency = "Moyenne";
     urgencyLevel = "medium";
     domain = "Éducation";
@@ -96,13 +95,6 @@ function classifyReportAI(r) {
     service = "Service Éclairage Public & Énergie";
     resume = `Lampadaire solaire en panne à ${r.village} : impacte la sécurité et la visibilité nocturne sur la voie principale.`;
     missing = ["Quartier ou secteur précis", "Nombre de lampadaires éteints"];
-  } else if (r.type === 5) {
-    urgency = "Basse";
-    urgencyLevel = "normal";
-    domain = "Population / Recensement";
-    service = "Bureau Économique Local (BEL) & SITI";
-    resume = `Mise à jour du recensement à ${r.village} : données démographiques prêtes pour actualisation du SITI communal.`;
-    missing = ["Nombre total d'habitants", "Nombre de concessions / ménages"];
   } else {
     urgency = "Basse";
     urgencyLevel = "normal";
@@ -241,8 +233,11 @@ async function sendStatusSMS(r) {
   }
 }
 
-function say(node, key, fr) {
-  if (fs.existsSync(path.join(__dirname, "public/audio", key + ".mp3"))) {
+function say(node, key, fr, lang = "wo") {
+  const langFile = `${key}_${lang}.mp3`;
+  if (lang && lang !== "wo" && fs.existsSync(path.join(__dirname, "public/audio", langFile))) {
+    node.play(BASE_URL + "/audio/" + langFile);
+  } else if (fs.existsSync(path.join(__dirname, "public/audio", key + ".mp3"))) {
     node.play(BASE_URL + "/audio/" + key + ".mp3");
   } else {
     node.say({ language: "fr-FR" }, fr);
@@ -250,14 +245,14 @@ function say(node, key, fr) {
 }
 const xml = (res, vr) => res.type("text/xml").send(vr.toString());
 
-/* ---------- Webhooks Twilio ---------- */
+/* ---------- Webhooks Twilio (Ordre : Bienvenue/Langue -> Village -> Menu -> Parle -> Merci) ---------- */
 app.use("/audio", express.static(path.join(__dirname, "public/audio")));
 const hook = twilio.webhook({ validate: !!TOK && process.env.SKIP_SIGNATURE !== "1", protocol: "https" });
 
 app.post("/voice", hook, (req, res) => {
   const vr = new VR();
-  const g = vr.gather({ numDigits: 1, action: "/voice/language", timeout: 6 });
-  g.say({ language: "fr-FR" }, "Bienvenue. Choisissez votre langue : tapez 1 pour le wolof, tapez 2 pour le sérère.");
+  const g = vr.gather({ numDigits: 1, action: "/voice/language", timeout: 8 });
+  say(g, "bienvenue", "Bienvenue à la Mairie de Ndiédieng. Tapez 1 pour le wolof, 2 pour le pulaar, 3 pour le sérère.");
   vr.redirect("/voice");
   xml(res, vr);
 });
@@ -270,41 +265,47 @@ app.post("/voice/language", hook, (req, res) => {
     vr.redirect("/voice");
     return xml(res, vr);
   }
-  vr.redirect("/voice/type?lang=" + language);
-  xml(res, vr);
-});
-
-app.post("/voice/type", hook, (req, res) => {
-  const d = req.body.Digits || req.query.Digits;
-  const language = ["wo", "sr"].includes(req.query.lang) ? req.query.lang : null;
-  const vr = new VR();
-  if (!language) { vr.redirect("/voice"); return xml(res, vr); }
-  if (!TYPES[d]) { vr.redirect("/voice/type?lang=" + language); return xml(res, vr); }
-  const g = vr.gather({ numDigits: 1, action: "/voice/village?type=" + d + "&lang=" + language, timeout: 6 });
-  say(g, "village", "Tapez le numéro de votre village : " + VILLAGES.map((v, i) => (i + 1) + " " + v).join(", ") + ".");
-  vr.redirect("/voice/type?Digits=" + d + "&lang=" + language);
+  const g = vr.gather({ numDigits: 1, action: "/voice/village?lang=" + language, timeout: 8 });
+  say(g, "village", "Tapez le numéro de votre village.", language);
+  vr.redirect("/voice/language?Digits=" + digit);
   xml(res, vr);
 });
 
 app.post("/voice/village", hook, (req, res) => {
-  const type = +req.query.type, v = +req.body.Digits - 1, language = req.query.lang, vr = new VR();
-  if (!["wo", "sr"].includes(language)) { vr.redirect("/voice"); return xml(res, vr); }
-  if (!VILLAGES[v]) { vr.redirect("/voice/type?Digits=" + type); return xml(res, vr); }
+  const v = +(req.body.Digits || req.query.Digits) - 1;
+  const language = ["wo", "ff", "sr"].includes(req.query.lang) ? req.query.lang : null;
+  const vr = new VR();
+  if (!language) { vr.redirect("/voice"); return xml(res, vr); }
+  if (!VILLAGES[v]) { vr.redirect("/voice/language?Digits=" + Object.keys(LANGUAGES).find(k => LANGUAGES[k] === language)); return xml(res, vr); }
+  const g = vr.gather({ numDigits: 1, action: "/voice/type?v=" + v + "&lang=" + language, timeout: 8 });
+  say(g, "menu", "Tapez 1 naissance, 2 décès, 3 forage, 4 éclairage, 5 école, 6 route ou piste.", language);
+  vr.redirect("/voice/village?Digits=" + (v + 1) + "&lang=" + language);
+  xml(res, vr);
+});
+
+app.post("/voice/type", hook, (req, res) => {
+  const type = +(req.body.Digits || req.query.Digits);
+  const v = +req.query.v;
+  const language = ["wo", "ff", "sr"].includes(req.query.lang) ? req.query.lang : null;
+  const vr = new VR();
+  if (!language || !VILLAGES[v]) { vr.redirect("/voice"); return xml(res, vr); }
+  if (!TYPES[type]) { vr.redirect("/voice/village?Digits=" + (v + 1) + "&lang=" + language); return xml(res, vr); }
   const r = addReport(
     { type, village: VILLAGES[v], canal: "Appel", from: req.body.From, language },
     { smsFollowupAllowed: true }
   );
-  say(vr, "parle", "Après le bip, dites votre message, puis raccrochez ou appuyez sur dièse.");
+  say(vr, "parle", "Après le bip, dites votre message, puis raccrochez ou appuyez sur dièse.", language);
   vr.record({
     maxLength: 45, playBeep: true, finishOnKey: "#",
-    action: "/voice/fin", recordingStatusCallback: "/voice/rec?id=" + r.id, recordingStatusCallbackEvent: "completed"
+    action: "/voice/fin?lang=" + language, recordingStatusCallback: "/voice/rec?id=" + r.id, recordingStatusCallbackEvent: "completed"
   });
   xml(res, vr);
 });
 
 app.post("/voice/fin", hook, (req, res) => {
   const vr = new VR();
-  say(vr, "merci", "Merci. Votre signalement est envoyé à la Mairie.");
+  const language = req.query.lang || "wo";
+  say(vr, "merci", "Merci. Votre signalement est envoyé à la Mairie.", language);
   vr.hangup();
   xml(res, vr);
 });
@@ -558,9 +559,8 @@ app.post("/api/ai/ask", (req, res) => {
   const naissances = reports.filter(r => r.type === 1);
   const deces = reports.filter(r => r.type === 2);
   const eclairages = reports.filter(r => r.type === 4 && r.st !== 'resolu');
-  const recensements = reports.filter(r => r.type === 5);
-  const ecoles = reports.filter(r => r.type === 6 && r.st !== 'resolu');
-  const routes = reports.filter(r => r.type === 7 && r.st !== 'resolu');
+  const ecoles = reports.filter(r => r.type === 5 && r.st !== 'resolu');
+  const routes = reports.filter(r => r.type === 6 && r.st !== 'resolu');
 
   let answer = "";
   let sourceFiche = "SITI & Diagnostic Territorial Ndiédieng (499 fiches)";
@@ -597,7 +597,7 @@ app.post("/api/ai/ask", (req, res) => {
     answer = `NOTE DE PRÉSENTATION POUR PARTENAIRE FINANCIER (PTF) — COMMUNE DE NDIÉDIENG (KAOLACK)\n\n1. Données officielles du Diagnostic Territorial (499 fiches vérifiées / SITI) :\n• Territoire : 58 villages officiels et hameaux, 200 infrastructures publiques cartographiées (eau, énergie, écoles, santé, marchés).\n• Tissu économique : 139 GIE et coopératives (68,5 % de femmes), 18 ASC, 7 filières économiques, 46 projets d'investissement identifiés dans le PDC.\n\n2. Urgences terrain remontées en temps réel :\n• ${forages.length} panne(s) de forage · ${ecoles.length} école(s) dégradée(s) · ${routes.length} piste(s) coupée(s) · ${eclairages.length} lampadaire(s) en panne.\n• État civil : ${naissances.length} naissance(s) et ${deces.length} décès en pré-déclaration.\n\nRecommandation BEL / ADL : Prioriser le financement des ouvrages hydrauliques, scolaires et de désenclavement recensés dans les 46 projets du PDC.`;
     sourceFiche = "Diagnostic Territorial Officiel (499 fiches) + PDC Ndiédieng";
   } else if (q.includes("résumé") || q.includes("conseil") || q.includes("situation") || q.includes("bilan")) {
-    answer = `Synthèse exécutive pour la Mairie, le BEL et l'ADL (Commune de Ndiédieng — 58 villages / 499 fiches SITI) :\n• Dossiers actifs : ${unresolved.length} signalement(s) en attente d'intervention.\n• État Civil & Population : ${naissances.length} naissance(s), ${deces.length} décès, ${recensements.length} recensement(s).\n• Infrastructures : ${forages.length} forage(s), ${eclairages.length} éclairage(s), ${ecoles.length} école(s), ${routes.length} route(s)/piste(s).\nRègle : Seul l'officier d'état civil certifie les actes (LGEC).`;
+    answer = `Synthèse exécutive pour la Mairie, le BEL et l'ADL (Commune de Ndiédieng — 58 villages / 499 fiches SITI) :\n• Dossiers actifs : ${unresolved.length} signalement(s) en attente d'intervention.\n• État Civil : ${naissances.length} naissance(s), ${deces.length} décès.\n• Infrastructures : ${forages.length} forage(s), ${eclairages.length} éclairage(s), ${ecoles.length} école(s), ${routes.length} route(s)/piste(s).\nRègle : Seul l'officier d'état civil certifie les actes (LGEC).`;
     sourceFiche = "Tableau de Bord Intégré SITI / BEL (Ndiédieng)";
   } else if (q.includes("village") || q.includes("touché") || q.includes("urgent")) {
     const counts = {};
