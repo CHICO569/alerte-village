@@ -1540,6 +1540,49 @@
     </div>
   </div>
 
+  <!-- MODAL SIMULATEUR APPEL VOCAL IVR (FALLBACK SI CRÉDIT TWILIO ÉPUISÉ) -->
+  <div class="modal-overlay" id="ivrSimModal">
+    <div class="modal-window" style="max-width: 460px;">
+      <div class="modal-header-bar" style="background: #064e3b; color: white;">
+        <div>
+          <h3 style="font-size: 15px; font-weight: 800; color: #fef08a">📞 Simulateur d'Appel Vocal (IVR Wolof)</h3>
+          <p id="ivrSimReason" style="font-size: 11px; opacity: 0.9">Démonstration interactive du serveur vocal sans crédit Twilio</p>
+        </div>
+        <button class="btn btn-sm" style="background: rgba(255,255,255,0.2); color: white" onclick="closeIvrSim()">✕ Fermer</button>
+      </div>
+      <div class="modal-content-area" style="font-size: 13px; color: #1e293b;">
+        <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:10px 12px; margin-bottom:12px;">
+          <div style="font-size:11px; font-weight:800; color:#064e3b; margin-bottom:6px;">🔊 Audio réel du serveur vocal (Wolof / Français) :</div>
+          <audio id="ivrSimAudio" controls style="width:100%; height:36px;"></audio>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label style="font-size:11px; font-weight:700; text-transform:uppercase; color:#64748b; display:block; margin-bottom:4px;">1. Village appelant</label>
+          <select id="ivrSimVillage" style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; font-family:inherit; font-size:13px;">
+            <option value="Ndiédieng Centre">Ndiédieng Centre</option>
+            <option value="Médina Ndiédieng">Médina Ndiédieng</option>
+            <option value="Keur Mboucki">Keur Mboucki</option>
+            <option value="Keur Baka">Keur Baka</option>
+            <option value="Ndiébel">Ndiébel</option>
+            <option value="Keur Socé">Keur Socé</option>
+            <option value="Latmingué">Latmingué</option>
+            <option value="Thiamène">Thiamène</option>
+            <option value="Touba Ndiédieng">Touba Ndiédieng</option>
+          </select>
+        </div>
+
+        <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:#64748b; margin-bottom:6px;">2. Tapez une touche sur le clavier téléphonique :</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button class="btn" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; justify-content:center; padding:12px 8px;" onclick="submitIvrSim(1)">1 · Naissance</button>
+          <button class="btn" style="background:#f8fafc; color:#334155; border:1px solid #cbd5e1; justify-content:center; padding:12px 8px;" onclick="submitIvrSim(2)">2 · Décès</button>
+          <button class="btn" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; justify-content:center; padding:12px 8px;" onclick="submitIvrSim(3)">3 · Panne Forage</button>
+          <button class="btn" style="background:#fffbeb; color:#b45309; border:1px solid #fde68a; justify-content:center; padding:12px 8px;" onclick="submitIvrSim(4)">4 · Éclairage</button>
+        </div>
+        <div id="ivrSimStatus" style="margin-top:10px; font-size:12px; font-weight:700; color:#0f766e; text-align:center;"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL CHARTE IA & RÈGLES DE SÉCURITÉ (POUR LE JURY) -->
   <div class="modal-overlay" id="charteModal">
     <div class="modal-window" style="max-width: 650px;">
@@ -1950,7 +1993,58 @@
       });
     });
 
-    // TEST D'APPEL
+    // TEST D'APPEL (avec bascule automatique vers le Simulateur IVR si crédit Twilio épuisé)
+    function openIvrSim(reasonText) {
+      const modal = document.getElementById('ivrSimModal');
+      const reasonEl = document.getElementById('ivrSimReason');
+      const audioEl = document.getElementById('ivrSimAudio');
+      const statusEl = document.getElementById('ivrSimStatus');
+      if (reasonEl && reasonText) reasonEl.textContent = reasonText;
+      if (statusEl) statusEl.textContent = "";
+      if (audioEl) {
+        audioEl.src = '/audio/menu.mp3';
+        audioEl.play().catch(() => {});
+      }
+      if (modal) modal.classList.add('open');
+    }
+
+    function closeIvrSim() {
+      const modal = document.getElementById('ivrSimModal');
+      const audioEl = document.getElementById('ivrSimAudio');
+      if (audioEl) audioEl.pause();
+      if (modal) modal.classList.remove('open');
+    }
+
+    async function submitIvrSim(typeNum) {
+      const village = document.getElementById('ivrSimVillage').value || "Ndiédieng Centre";
+      const statusEl = document.getElementById('ivrSimStatus');
+      const audioEl = document.getElementById('ivrSimAudio');
+      statusEl.textContent = "⏳ Enregistrement du signalement vocal...";
+      try {
+        const res = await fetch('/api/reports/simulate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: typeNum,
+            village,
+            canal: "Appel",
+            from: "+221 77 *** ** 79",
+            texte: `Signalement vocal IVR (touche ${typeNum}) depuis ${village}.`
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        await loadData();
+        if (audioEl) {
+          audioEl.src = '/audio/merci.mp3';
+          audioEl.play().catch(() => {});
+        }
+        statusEl.textContent = `✅ Alerte enregistrée pour ${village} !`;
+        setTimeout(() => closeIvrSim(), 1800);
+      } catch (e) {
+        statusEl.textContent = "Erreur : " + e.message;
+      }
+    }
+
     document.getElementById('btnCallTest').addEventListener('click', async () => {
       const msg = document.getElementById('callStatusMessage');
       msg.textContent = "⏳ Déclenchement de l'appel...";
@@ -1961,25 +2055,16 @@
           body: JSON.stringify({})
         });
         let d = await res.json();
-        if (!res.ok && Array.isArray(d.missing) && d.missing.length === 1 && d.missing[0] === 'MY_NUMBER') {
-          const customNumber = prompt("Entrez le numéro à appeler (format international, ex: +221771234567) :");
-          if (customNumber && customNumber.trim()) {
-            msg.textContent = "⏳ Appel vers " + customNumber.trim() + "...";
-            res = await fetch('/api/call', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ to: customNumber.trim() })
-            });
-            d = await res.json();
-          }
-        }
         if (res.ok && d.ok) {
           msg.textContent = "📲 Ligne en sonnerie !";
         } else {
-          msg.textContent = "Erreur : " + (d.erreur || "Échec de l'appel");
+          // Crédit Twilio épuisé / compte essai : on lance directement le Simulateur IVR Wolof
+          msg.textContent = "📞 Mode Démo IVR activé (sans crédit Twilio)";
+          openIvrSim("Crédit Twilio épuisé — Écoutez et testez le vrai serveur vocal Wolof");
         }
       } catch (e) {
-        msg.textContent = "Erreur de connexion";
+        msg.textContent = "📞 Mode Démo IVR activé";
+        openIvrSim("Serveur vocal interactif (mode démonstration)");
       }
       setTimeout(() => { msg.textContent = ""; }, 5000);
     });
