@@ -339,12 +339,30 @@ app.post("/sms", hook, (req, res) => {
   xml(res, vr);
 });
 
+/* ---------- Entrée directe Asterisk (sans authentification HTTP) ---------- */
+app.post("/api/asterisk/report", express.raw({ type: "*/*", limit: "10mb" }), (req, res) => {
+  const type = +(req.query.type || 3);
+  const village = req.query.village && VILLAGES.includes(req.query.village) ? req.query.village : "Ndiédieng Centre";
+  const from = req.query.from || "SIP/100 (Zoiper)";
+  const texte = req.query.texte || `Appel vocal Asterisk reçu depuis ${village}`;
+  const r = addReport({ type, village, canal: "Appel", from, texte, language: "wo" });
+
+  if (req.body && Buffer.isBuffer(req.body) && req.body.length > 0) {
+    fs.writeFileSync(path.join(RECORDINGS_DIR, `${r.id}.wav`), req.body);
+    r.audio = `/api/audio/${r.id}`;
+    saveReports();
+    push();
+  }
+  res.json({ ok: true, id: r.id, audio: r.audio });
+});
+
 /* ---------- Audio sans authentification (pour lecteur HTML5) ---------- */
 app.get("/api/audio/:id", async (req, res) => {
   const r = reports.find(x => x.id == req.params.id);
   if (!r) return res.sendStatus(404);
   const localFile = path.join(RECORDINGS_DIR, `${r.id}.mp3`);
   const localWebm = path.join(RECORDINGS_DIR, `${r.id}.webm`);
+  const localWav = path.join(RECORDINGS_DIR, `${r.id}.wav`);
   
   // 1. Si le fichier existe en cache local
   if (fs.existsSync(localFile)) {
@@ -352,6 +370,9 @@ app.get("/api/audio/:id", async (req, res) => {
   }
   if (fs.existsSync(localWebm)) {
     return res.sendFile(localWebm);
+  }
+  if (fs.existsSync(localWav)) {
+    return res.sendFile(localWav);
   }
 
   // 2. Si l'URL Twilio est réelle et pas un mock démo
